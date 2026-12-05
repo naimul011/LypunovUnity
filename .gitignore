@@ -1,0 +1,38 @@
+# Unity generated
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.vscode/
+.idea/
+
+# Build intermediates (the Windows build itself is committed under Builds/Windows)
+/Builds/WebGL/
+/Builds/Windows/*_BurstDebugInformation_DoNotShip/
+/Builds/Windows/*_BackUpThisFolder_ButDontShipItWithYourGame/
+
+# Third-party Unity Asset Store packages: their licence does not allow redistributing the source assets.
+# Import them from the Asset Store (see README) before opening the project.
+/Assets/ArmLink/
+/Assets/ArmLink.meta
+/Assets/VoodooPlay/
+/Assets/VoodooPlay.meta
+
+# Python
+__pycache__/
+*.pyc
