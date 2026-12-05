@@ -34,6 +34,12 @@
       "m_hat_final": 5.340034876429103
     }
   },
+  "peak_thrust_N": {
+    "baseline": 55.547208615278095,
+    "gradient": 55.7181764502055,
+    "icl": 55.70240160284982,
+    "icl_purge": 56.56872402984996
+  },
   "check_exact_mass_rms_10_40": 0.001699368440192232,
   "check_baseline_offset_pred": 1.0028
 }

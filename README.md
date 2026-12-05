@@ -13,7 +13,16 @@ In the drone project the robot arm hands the drone a payload in flight. The "con
 
 ## Run the Windows build
 
-Download the repo (or only `Builds/Windows/`) and run `Builds/Windows/LyapunovAdaptiveDemo.exe`.
+**[Download LyapunovAdaptiveDemo_Windows.zip (48 MB)](https://github.com/naimul011/LypunovUnity/raw/main/Builds/LyapunovAdaptiveDemo_Windows.zip)**, unzip it and run `LyapunovAdaptiveDemo.exe` (Windows 10/11, 64-bit).
+The same build is unzipped in [`Builds/Windows/`](Builds/Windows).
+
+For headless screenshots used in the report: `LyapunovAdaptiveDemo.exe -batchmode -autoshots <folder>`.
+
+## Links
+
+* Unity code: [`Assets/Assignment4/Scripts`](Assets/Assignment4/Scripts) (controllers, arm IK, HUD, menu, cameras) and [`Assets/Assignment4/Editor`](Assets/Assignment4/Editor) (scene builder and build menu)
+* Simulation for the report figures: [`Assignment4_Report/sim/quad_icl_sim.py`](Assignment4_Report/sim/quad_icl_sim.py)
+* Report (LaTeX source and figures): [`Assignment4_Report/latex/main.tex`](Assignment4_Report/latex/main.tex); upload [`Assignment4_Report_latex.zip`](Assignment4_Report/Assignment4_Report_latex.zip) to Overleaf to compile
 
 ## Controls
 

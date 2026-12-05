@@ -36,7 +36,8 @@ namespace Assignment4
         void Awake() { cam = GetComponent<Camera>(); }
         void Start() { focus = PivotPoint; if (target) lastTargetPos = target.position; }
 
-        Vector3 PivotPoint => pivot ? pivot.position + Vector3.up * 1.5f : Vector3.up * 1.5f;
+        public float pivotHeight = 1.5f;
+        Vector3 PivotPoint => (pivot ? pivot.position : Vector3.zero) + Vector3.up * pivotHeight;
 
         public void SetMode(CamMode m)
         {

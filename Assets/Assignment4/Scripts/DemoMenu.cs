@@ -44,6 +44,11 @@ namespace Assignment4
             {
                 if (args[i] == "-project") start = args[i + 1].ToLower().StartsWith("arm") ? DemoProject.Arm : DemoProject.Drone;
                 if (args[i] == "-cam" && int.TryParse(args[i + 1], out int c)) startCam = Mathf.Clamp(c, 0, CameraRig.ModeNames.Length - 1);
+                if (args[i] == "-autoshots")
+                {
+                    var shots = gameObject.AddComponent<AutoShots>();
+                    shots.menu = this; shots.folder = args[i + 1];
+                }
             }
             Show(start);
         }
@@ -91,7 +96,7 @@ namespace Assignment4
                 droneHud.enabled = true; droneHud.visible = showHud;
                 rig.target = drone.transform; rig.onboardMount = droneVisual;
                 rig.onboardOffset = new Vector3(0, -0.12f, 0.25f);
-                rig.distance = 11f;
+                rig.distance = 11f; rig.pivotHeight = 1.5f;
             }
             else if (p == DemoProject.Arm)
             {
@@ -105,7 +110,7 @@ namespace Assignment4
                 rig.target = arm.Hand ? arm.Hand : arm.transform;
                 rig.onboardMount = arm.Hand;
                 rig.onboardOffset = new Vector3(0, 0.05f, -0.05f);
-                rig.distance = 5f;
+                rig.distance = 5f; rig.pivotHeight = 1.15f;
             }
             if (p != DemoProject.None) rig.SetMode((CamMode)startCam); else rig.SetMode(CamMode.Cinematic);
             rig.inputEnabled = p != DemoProject.None;

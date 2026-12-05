@@ -71,7 +71,7 @@ def simulate(mode, mass_jump=None, purge=False, noise=0.0, seed=0):
     rec_every = int(REC_DT/DT)
     purge_timer = 0.0
 
-    log = {k: [] for k in ["t", "e", "m_hat", "m", "u", "stack"]}
+    log = {k: [] for k in ["t", "e", "m_hat", "m", "u", "stack", "p", "pd"]}
     for k in range(n):
         t = k*DT
         m = M_TRUE + (mass_jump[1] if (mass_jump and t >= mass_jump[0]) else 0.0)
@@ -120,6 +120,7 @@ def simulate(mode, mass_jump=None, purge=False, noise=0.0, seed=0):
             log["t"].append(t); log["e"].append(np.linalg.norm(p-pd))
             log["m_hat"].append(m_hat); log["m"].append(m)
             log["u"].append(np.linalg.norm(u)); log["stack"].append(len(stackY))
+            log["p"].append(p.copy()); log["pd"].append(pd.copy())
     return {k: np.array(vv) for k, vv in log.items()}
 
 
@@ -167,6 +168,26 @@ def main():
     fig.tight_layout(); fig.savefig(os.path.join(OUT, "part4_payload.png"), dpi=200)
     metrics["part4"] = {k: {"rms_25_40": rms(lg, 25, 40), "m_hat_final": float(lg["m_hat"][-1])}
                         for k, lg in P4.items()}
+
+    # ---------------- extra results: trajectory and thrust ----------------
+    fig, ax = plt.subplots(1, 3, figsize=(10, 3.0))
+    pdl = P3["icl"]["pd"]
+    ax[0].plot(pdl[:, 0], pdl[:, 1], "k--", lw=1, label="reference")
+    for k in ["baseline", "icl"]:
+        ax[0].plot(P3[k]["p"][:, 0], P3[k]["p"][:, 1], color=C[k], lw=1.1, label=L[k])
+    ax[0].set(xlabel="x (m)", ylabel="y (m)", title="Top view (Part 3)"); ax[0].axis("equal")
+    ax[1].plot(P3["icl"]["t"], pdl[:, 2], "k--", lw=1, label="reference")
+    for k in ["baseline", "icl"]:
+        ax[1].plot(P3[k]["t"], P3[k]["p"][:, 2], color=C[k], lw=1.1)
+    ax[1].set(xlabel="t (s)", ylabel="z (m)", title="Altitude (Part 3)")
+    for k in ["baseline", "gradient", "icl", "icl_purge"]:
+        ax[2].plot(P4[k]["t"], P4[k]["u"], color=C[k], lw=1.0, label=L[k])
+    ax[2].axvline(20, color="k", lw=.6, ls=":")
+    ax[2].set(xlabel="t (s)", ylabel="$\|u\|$ (N)", title="Thrust magnitude (Part 4)")
+    ax[0].legend(fontsize=6, loc="lower left"); ax[2].legend(fontsize=6)
+    for a in ax: a.grid(alpha=.3)
+    fig.tight_layout(); fig.savefig(os.path.join(OUT, "results_traj_thrust.png"), dpi=200)
+    metrics["peak_thrust_N"] = {k: float(np.max(P4[k]["u"][P4[k]["t"] > 1.0])) for k in P4}
 
     # sanity checks
     # (1) exact mass known, no adaptation -> error decays to ~0 (limiting case)

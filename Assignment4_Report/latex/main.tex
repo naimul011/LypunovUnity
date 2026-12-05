@@ -1,0 +1,248 @@
+\documentclass[10pt]{article}
+\usepackage[letterpaper,margin=0.75in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlist{nosep,leftmargin=1.2em}
+\graphicspath{{figures/}{figures/screens/}}
+\newcommand{\Ycal}{\mathcal{Y}}
+\newcommand{\Ucal}{\mathcal{U}}
+
+\title{\vspace{-1.2em}\textbf{EE 7500 Assignment 4 (Mini Project)}\\[2pt]
+\large Adaptive Tracking of a Quadrotor with Unknown Payload Mass\\ using Integral Concurrent Learning\vspace{-0.4em}}
+\author{Naimul Haque}
+\date{Fall 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+%==========================================================================
+\section*{Part 1 --- Problem}
+\textbf{System.} A quadrotor UAV that takes a payload of unknown weight from a robotic arm.
+I use the reduced-order translational dynamics of the quadrotor model of Lee, Leok and McClamroch~\cite{lee2010}.
+The attitude loop is assumed fast, so the thrust vector $u=fRe_3$ is the control input.
+With the $z$ axis pointing up,
+\begin{equation}
+  \dot p = v,\qquad m\dot v = u - m g e_3,\qquad p,v\in\mathbb{R}^3 .
+  \label{eq:model}
+\end{equation}
+The source values are $m=4.34$\,kg (vehicle), $g=9.81$\,m/s$^2$, $J=\mathrm{diag}(0.0820,0.0845,0.1377)$\,kg\,m$^2$,
+arm length $d=0.315$\,m and $c_{\tau f}=8.004\times10^{-4}$\,m. $J$, $d$ and $c_{\tau f}$ belong to the attitude and rotor model and are not needed in \eqref{eq:model}.
+The total mass $m$ (vehicle + payload) is \textbf{unknown} in the application, because the payload is unknown.
+
+\textbf{Objective.} Track $p_d(t)=[3\cos 0.5t,\;3\sin 0.5t,\;2+0.5\sin t]^\top$\,m and estimate $m$.
+\textbf{Measured:} $p$ and $v$ (motion capture or GPS/INS). \textbf{Unknown:} the constant $\theta=m$.
+\textbf{Not used:} the acceleration $\dot v$.
+Initial conditions: $\hat m(0)=2.5$\,kg and $p(0)-p_d(0)=[0.5,-0.5,-0.5]^\top$\,m.
+
+%==========================================================================
+\section*{Part 2 --- Design}
+With $e=p-p_d$ and $r=\dot e+\alpha e$, \eqref{eq:model} gives $m\dot r=u-Ym$, where the regressor is measurable:
+\begin{equation}
+  Y(t)=\ddot p_d-\alpha\dot e+g e_3\in\mathbb{R}^3 .
+\end{equation}
+\textbf{Controller:}
+\begin{equation}
+  u = Y\hat m - K r - k_e e \quad\Longrightarrow\quad m\dot r=-Y\tilde m-Kr-k_e e,\qquad \tilde m=m-\hat m .
+\end{equation}
+\textbf{Integral concurrent learning (ICL).} Integrating \eqref{eq:model} over a window $\Delta$ removes $\dot v$:
+\begin{equation}
+  m\,\Ycal_i=\Ucal_i,\qquad \Ycal_i=v(t_i)-v(t_i-\Delta)+g e_3\Delta,\qquad \Ucal_i=\int_{t_i-\Delta}^{t_i}u(\tau)\,d\tau .
+\end{equation}
+A history stack of $N=20$ pairs is recorded every $0.2$\,s. It uses the singular-value-maximising rule: a new point replaces the weakest one only if it increases $\sum_i\|\Ycal_i\|^2$.
+
+\textbf{Adaptation law} (gradient term from the Lyapunov function plus the ICL term):
+\begin{equation}
+  \dot{\hat m}=\gamma\Big[-Y^\top r + k_{cl}\sum_{i=1}^{N}\Ycal_i^\top\big(\Ucal_i-\Ycal_i\hat m\big)\Big].
+  \label{eq:law}
+\end{equation}
+Gains: $\alpha=1.5$\,s$^{-1}$, $K=8$\,N\,s/m, $k_e=6$\,N/m, $\gamma=0.4$, $k_{cl}=0.05$, $\Delta=0.5$\,s.
+With $V=\tfrac12 m r^\top r+\tfrac12 k_e e^\top e+\tfrac1{2\gamma}\tilde m^2$,
+\begin{equation}
+  \dot V=-r^\top K r-\alpha k_e\|e\|^2-k_{cl}\Big(\textstyle\sum_i\|\Ycal_i\|^2\Big)\tilde m^2\le 0 .
+\end{equation}
+
+\textbf{Supporting results.} For $k_{cl}=0$: the Lyapunov-based adaptive tracking theorem (Barbalat / LaSalle--Yoshizawa) gives bounded signals and $e,r\to0$.
+With ICL: the theorem of Parikh, Kamalapurkar and Dixon~\cite{parikh2019} (concurrent learning~\cite{chowdhary2010}) applies. Once the stack satisfies the finite-excitation condition $\lambda_{\min}\!\big(\sum_i\Ycal_i^\top\Ycal_i\big)\ge\underline\lambda>0$, $e$, $r$ and $\tilde m$ converge exponentially.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Assumption & Satisfied by this system? \\
+\midrule
+A1\; Dynamics linear in the unknown parameter ($m\dot r=u-Ym$) & Yes, exactly.\\
+A2\; Unknown parameter constant & Yes in Part 3; violated on purpose in Part 4.\\
+A3\; $p$, $v$ measured exactly; $\dot v$ not needed & Yes in simulation (ideal sensors).\\
+A4\; $p_d,\dot p_d,\ddot p_d$ known and bounded & Yes (smooth closed reference).\\
+A5\; Finite excitation of the stack (ICL) & Yes: every $\Ycal_i$ contains $g\Delta e_3$, so $\sum_i\|\Ycal_i\|^2\approx N(g\Delta)^2\approx481>0$, even at hover.\\
+A6\; Thrust vector realised exactly; no saturation or disturbance & Approximation: reduced-order model with an ideal attitude loop. Peak $\|u\|\approx56$\,N, about $1.06\,mg$ for the loaded vehicle.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\vspace{-0.8em}
+
+%==========================================================================
+\section*{Part 3 --- Results}
+Simulation: semi-implicit Euler at 1\,kHz for 40\,s, in Python. The same controller runs in the Unity demo.
+\textbf{Baseline (no course method):} the same PD + feed-forward law with the fixed guess $\hat m=2.5$\,kg, i.e.\ $\gamma=0$.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{part3_nominal.png}
+\caption{Part 3: tracking error (log scale) and mass estimate.}
+\label{fig:p3}
+\end{figure}
+\vspace{-0.6em}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.98\linewidth]{results_traj_thrust.png}
+\caption{Left/centre: path and altitude with the baseline and with gradient\,+\,ICL (Part 3). Right: thrust magnitude in the Part 4 experiment.}
+\label{fig:traj}
+\end{figure}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Baseline & Gradient (Lyapunov) & Gradient + ICL \\
+\midrule
+RMS $\|e\|$, $t\in[10,40]$\,s & 1.008\,m & 1.7\,mm & 1.7\,mm\\
+Time for $\hat m$ to stay within 2\,\% & --- & 2.42\,s & 1.87\,s\\
+Final $\hat m$ (true 4.34\,kg) & 2.50\,kg & 4.340\,kg & 4.340\,kg\\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{-0.6em}
+The baseline holds a constant altitude offset (Fig.~\ref{fig:traj}). In steady state $(K\alpha+k_e)e_z=-(m-\hat m)g$, so
+$e_z=-1.84\cdot9.81/18=-1.00$\,m, which matches the simulation.
+The 1.7\,mm floor of the adaptive laws is the error of the 1\,kHz zero-order hold. The same floor appears when the baseline is given the true mass.
+Gravity excites the mass at all times, so the gradient law already converges here.
+ICL removes the overshoot and ringing of $\hat m$ (Fig.~\ref{fig:p3}) and gives exponential convergence that does not depend on the trajectory.
+
+%==========================================================================
+\section*{Part 4 --- Robustness: payload attached in flight}
+\textbf{Change:} at $t=20$\,s the robot arm attaches a 1\,kg payload, so $m$ jumps from 4.34 to 5.34\,kg.
+This \textbf{violates A2} (constant unknown parameter); nothing else changes.
+A fourth design adds a data-validity check. If the mass implied by the newest data point, $\Ycal_i^\top\Ucal_i/\Ycal_i^\top\Ycal_i$, differs from $\hat m$ by more than 0.3\,kg for 0.6\,s, the stack is purged and refilled.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{part4_payload.png}
+\caption{Part 4: mass jump at $t=20$\,s.}
+\label{fig:p4}
+\end{figure}
+\vspace{-0.6em}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Baseline & Gradient & ICL & ICL + purge\\
+\midrule
+RMS $\|e\|$, $t\in[25,40]$\,s & 1.55\,m & 1.8\,mm & \textbf{0.26\,m} & 1.7\,mm\\
+Final $\hat m$ (true 5.34\,kg) & 2.50\,kg & 5.34\,kg & \textbf{5.10\,kg} & 5.34\,kg\\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{-0.6em}
+\textbf{Comparison with Part 3.} The gradient law recovers within about 4\,s, because its excitation (gravity) is persistent.
+Plain ICL now does \emph{worse} than the gradient law. Its stack still holds data from the 4.34\,kg vehicle, and the max-singular-value rule rarely replaces those points, so the ICL term keeps pulling $\hat m$ back toward the old mass. The result is a biased estimate and a 0.1--0.4\,m tracking error that decays only as stale points are slowly replaced.
+Purging the stack when the residual becomes inconsistent restores the Part 3 performance.
+Memory makes ICL fast for constant parameters and fragile when they jump, so a data-validity check is needed in practice.
+
+\textbf{Interactive demonstration (bonus).} A Unity~6 demo with the VoodooPlay drone and the ArmLink SO-101 arm
+(screenshots in Appendix~\ref{app:demo}).
+\textbf{Code:} \url{https://github.com/naimul011/LypunovUnity}.
+\textbf{Windows build (\texttt{.exe}, 48\,MB zip):} \url{https://github.com/naimul011/LypunovUnity/raw/main/Builds/LyapunovAdaptiveDemo_Windows.zip}; unzip and run \texttt{LyapunovAdaptiveDemo.exe}.
+
+\begin{thebibliography}{9}\small
+\setlength{\itemsep}{0pt}
+\bibitem{lee2010} T.~Lee, M.~Leok, N.~H.~McClamroch, ``Geometric tracking control of a quadrotor UAV on SE(3),'' in \emph{Proc.\ 49th IEEE Conf.\ Decision and Control}, Atlanta, GA, 2010, pp.~5420--5425.
+\bibitem{parikh2019} A.~Parikh, R.~Kamalapurkar, W.~E.~Dixon, ``Integral concurrent learning: Adaptive control with parameter convergence using finite excitation,'' \emph{Int.\ J.\ Adaptive Control and Signal Processing}, vol.~33, no.~12, pp.~1775--1787, 2019.
+\bibitem{chowdhary2010} G.~Chowdhary, E.~Johnson, ``Concurrent learning for convergence in adaptive control without persistency of excitation,'' in \emph{Proc.\ 49th IEEE CDC}, 2010, pp.~3674--3679.
+\end{thebibliography}
+
+%==========================================================================
+\clearpage
+\section*{AI Use Statement}
+\textbf{What I used AI for.} I used Claude Code (Anthropic, model Claude Opus) as an agent with access to my Unity project.
+I gave it the assignment handout and the two Asset Store packages I had downloaded (VoodooPlay drone, ArmLink SO-101 arm) and directed the work through the prompts listed below.
+The AI proposed the system (quadrotor with unknown payload mass, model from~\cite{lee2010}), the method (gradient adaptation plus integral concurrent learning~\cite{parikh2019}) and the Part~4 experiment; I accepted these choices.
+The AI then:
+\begin{itemize}
+  \item fixed two compile errors in the ArmLink package and set up the scene in my Unity project;
+  \item wrote all Unity scripts (simulation, controllers, arm inverse kinematics, HUD, start menu, camera views) and built the Windows \texttt{.exe};
+  \item wrote the Python simulation that produced every figure and number in Parts 3--4;
+  \item drafted the text of this report, including this statement.
+\end{itemize}
+I reviewed the running demo and asked for corrections when it was wrong (for example, the robot arm's motion and joints were not realistic in the first version and were rewritten).
+
+\textbf{How the results were checked.}
+(i)~Limiting case: the non-adaptive controller with the \emph{true} mass gives the same 1.7\,mm error as the adaptive laws, so 1.7\,mm is the numerical floor of the 1\,kHz simulation and not a property of the adaptation.
+(ii)~Hand computation: the baseline's predicted steady altitude offset $(m-\hat m)g/(K\alpha+k_e)=1.003$\,m agrees with the simulated 1.008\,m RMS error.
+(iii)~The derivative $\dot V\le0$ for law \eqref{eq:law} was derived symbolically, and the integral identity $m\Ycal_i=\Ucal_i$ was confirmed in simulation ($\hat m\to4.340$\,kg).
+(iv)~The independent C\# implementation in Unity converges to the same $\hat m=4.34$\,kg with millimetre-level error, and the robot-arm estimator tracks the logged load steps (Appendix~\ref{app:demo}).
+(v)~The Part~4 bias of plain ICL (5.10\,kg instead of 5.34\,kg) disappears when the stack is purged, which confirms that stale stack data, not the gains, causes it.
+
+\textbf{What I learned.} How to write a quadrotor's translational dynamics in linear-in-parameter form, derive a Lyapunov-based adaptation law, build an acceleration-free ICL regressor, and why stale history-stack data breaks ICL when a parameter jumps.
+
+\textbf{Prompts used for the interactive demonstration.}
+\begin{itemize}\itshape
+\item ``Please complete the project mentioned in assignment4.pdf in the Unity project I am currently working on. I just downloaded two new assets, a drone and a robot arm; find them, edit the sample scene and finish the project.''
+\item ``Make a menu to choose either the drone or the robot-arm project, add more options and keyboard shortcuts to change the camera angle and view.''
+\item ``The robot action is not realistic.'' / ``Joints are not working properly.''
+\item ``Build the .exe and push it to github.com/naimul011/LypunovUnity; write the report (name: Naimul Haque).''
+\item ``Use LaTeX to write the report and also add screenshots of the project and some results.''
+\item ``Push everything on GitHub and link the code and the .exe.'' / ``Complete the whole report.''
+\end{itemize}
+
+%==========================================================================
+\appendix
+\section{Interactive demonstration (bonus): screenshots}
+\label{app:demo}
+The Unity~6 demo has a start menu that chooses between two projects.
+\begin{itemize}
+  \item \textbf{Drone project:} the controller of Part~2 runs in real time with live plots of $\|e\|$ and $\hat m$. You can switch controllers, have the arm hand over a payload or drop it, and toggle the ICL purge and a wind gust.
+  \item \textbf{Robot-arm project:} SO-101 pick-and-place with a per-joint Lyapunov adaptive law for the unknown load mass, joint inertia and damping.
+\end{itemize}
+Seven camera views are available: orbit, chase, top, side, onboard/wrist, cinematic and front.
+The screenshots were rendered by the built player. Source code: \url{https://github.com/naimul011/LypunovUnity}; executable: \url{https://github.com/naimul011/LypunovUnity/raw/main/Builds/LyapunovAdaptiveDemo_Windows.zip}.
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{hud_drone.png}\caption{Drone project with HUD: controller selection, live $\|e\|$ and $\hat m$ plots.}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{hud_arm.png}\caption{Robot-arm project with HUD: $\hat m$ follows the load at each grasp and release.}\end{subfigure}
+\caption{Live user interface of the two projects.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{drone_overview.png}\caption{Tracking the 3-D loop (cyan: $p_d$, red: drone).}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{drone_chase.png}\caption{Chase camera.}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{drone_topdown.png}\caption{Top-down camera.}\end{subfigure}\\[3pt]
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{handoff_1_reach.png}\caption{Drone holds position; the arm reaches for the payload.}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{handoff_2_present.png}\caption{Payload presented to the hook (mass jump).}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{drone_with_payload.png}\caption{Drone continues with the payload; $\hat m$ re-adapts.}\end{subfigure}
+\caption{Drone project: tracking and the in-flight payload hand-off used in Part~4.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{arm_1_grasp.png}\caption{Top-down grasp.}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{arm_2_carry.png}\caption{Carry (load = gripper + box).}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{arm_3_place.png}\caption{Place and release.}\end{subfigure}\\[3pt]
+\includegraphics[width=0.9\linewidth]{arm_results.png}
+\caption{Robot-arm project: pick-and-place sequence (top) and logged results (bottom). With a 1\,kg box, $\hat m$ follows the load step from 0.3 to 1.3\,kg within about 1.5\,s. The joint error peaks at about 8$^\circ$ during load changes and returns to below 0.2$^\circ$.}
+\end{figure}
+
+\end{document}

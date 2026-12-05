@@ -83,7 +83,7 @@ namespace Assignment4.EditorTools
             var pedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pedestal.name = "Pedestal"; pedestal.transform.SetParent(env.transform);
             pedestal.transform.position = new Vector3(0, pedH / 2, 0);
-            pedestal.transform.localScale = new Vector3(1.8f, pedH / 2, 1.8f);
+            pedestal.transform.localScale = new Vector3(2.6f, pedH / 2, 2.6f);
             pedestal.GetComponent<Renderer>().sharedMaterial = matPedestal;
 
             // ---------- robot arm (ArmLink SO-101) ----------
@@ -101,7 +101,10 @@ namespace Assignment4.EditorTools
                 float scale = 1.3f / Mathf.Max(0.01f, b0.size.y);     // rest pose ~1.3 m tall in the demo
                 arm.transform.localScale = Vector3.one * scale;
                 var b1 = Bounds(arm);
-                arm.transform.position += new Vector3(-b1.center.x, pedH - b1.min.y, -b1.center.z);
+                arm.transform.position += new Vector3(0, pedH - b1.min.y, 0);
+                var panJ = FindDeep(arm.transform, "ShoulderPan");
+                Vector3 baseXZ = panJ ? panJ.position : b1.center;
+                arm.transform.position -= new Vector3(baseXZ.x, 0, baseXZ.z);   // base joint at the table centre
                 foreach (var r in arm.GetComponentsInChildren<Renderer>())
                 {
                     var mats = r.sharedMaterials;
@@ -214,7 +217,8 @@ namespace Assignment4.EditorTools
 
             // ---------- robot-arm project ----------
             var matPad = LitMat("A4_Pad", new Color(0.2f, 0.55f, 0.35f), 0.3f);
-            Vector3 armBase = arm ? new Vector3(arm.transform.position.x, 0, arm.transform.position.z) : Vector3.zero;
+            var panT = arm ? FindDeep(arm.transform, "ShoulderPan") : null;
+            Vector3 armBase = panT ? new Vector3(panT.position.x, 0, panT.position.z) : Vector3.zero;
             Vector3 aPos = spawn.position;
             Vector3 bPos = armBase + Quaternion.AngleAxis(-110f, Vector3.up) * (aPos - armBase);
             Transform MakeMarker(string n, Vector3 p)
